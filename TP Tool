@@ -1,0 +1,16 @@
+local player = game.Players.LocalPlayer
+local mouse = player:GetMouse()
+
+-- Criando a ferramenta
+local t = Instance.new("Tool")
+t.Name = "ToolTP"
+t.RequiresHandle = false
+t.Parent = player.Backpack
+
+-- Lógica de ativação
+t.Activated:Connect(function()
+    if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
+        -- O 'p' em Hit.p é antigo (abreviação de Position). O ideal é usar .Position
+        player.Character.HumanoidRootPart.CFrame = CFrame.new(mouse.Hit.Position + Vector3.new(0, 3, 0))
+    end
+end)
