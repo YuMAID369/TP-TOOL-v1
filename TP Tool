@@ -1,6 +1,9 @@
 local player = game.Players.LocalPlayer
 local mouse = player:GetMouse()
 
+-- ID do som fornecido (certifique-se de que o ID está correto e público)
+local SOUND_ID = "rbxassetid://76565016948410"
+
 -- Criando a ferramenta
 local t = Instance.new("Tool")
 t.Name = "ToolTP"
@@ -9,8 +12,23 @@ t.Parent = player.Backpack
 
 -- Lógica de ativação
 t.Activated:Connect(function()
-    if player.Character and player.Character:FindFirstChild("HumanoidRootPart") then
-        -- O 'p' em Hit.p é antigo (abreviação de Position). O ideal é usar .Position
-        player.Character.HumanoidRootPart.CFrame = CFrame.new(mouse.Hit.Position + Vector3.new(0, 3, 0))
+    local character = player.Character
+    if character and character:FindFirstChild("HumanoidRootPart") then
+        local targetPosition = mouse.Hit.Position + Vector3.new(0, 3, 0)
+        
+        -- Teletransporta o jogador
+        character.HumanoidRootPart.CFrame = CFrame.new(targetPosition)
+        
+        -- Cria e toca o som na parte do corpo do jogador
+        local sound = Instance.new("Sound")
+        sound.SoundId = SOUND_ID
+        sound.Volume = 1 -- Ajuste o volume aqui (de 0 a 1)
+        sound.Parent = character.HumanoidRootPart
+        sound:Play()
+        
+        -- Remove o som do jogo assim que ele terminar de tocar para não acumular lixo
+        sound.Ended:Connect(function()
+            sound:Destroy()
+        end)
     end
 end)
