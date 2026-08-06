@@ -1,34 +1,137 @@
-local player = game.Players.LocalPlayer
-local mouse = player:GetMouse()
+-- ============================================
+-- TP TOOL (COMPATÍVEL COM PROJECT BACKPACK / ADAPTADOR)
+-- ============================================
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local UserInputService = game:GetService("UserInputService")
 
--- ID do som fornecido (certifique-se de que o ID está correto e público)
+local lp = Players.LocalPlayer
+local character = lp.Character or lp.CharacterAdded:Wait()
+
+lp.CharacterAdded:Connect(function(newChar)
+    character = newChar
+end)
+
+local camera = Workspace.CurrentCamera
 local SOUND_ID = "rbxassetid://76565016948410"
 
--- Criando a ferramenta
-local t = Instance.new("Tool")
-t.Name = "ToolTP"
-t.RequiresHandle = false
-t.Parent = player.Backpack
+local function executarTeleport(targetPosition)
+    local vCharacter = lp.Character
+    local meuHRP = vCharacter and vCharacter:FindFirstChild("HumanoidRootPart")
 
--- Lógica de ativação
-t.Activated:Connect(function()
-    local character = player.Character
-    if character and character:FindFirstChild("HumanoidRootPart") then
-        local targetPosition = mouse.Hit.Position + Vector3.new(0, 3, 0)
-        
-        -- Teletransporta o jogador
-        character.HumanoidRootPart.CFrame = CFrame.new(targetPosition)
-        
-        -- Cria e toca o som na parte do corpo do jogador
+    if meuHRP then
+        meuHRP.CFrame = CFrame.new(targetPosition + Vector3.new(0, 3, 0))
+
         local sound = Instance.new("Sound")
         sound.SoundId = SOUND_ID
-        sound.Volume = 1 -- Ajuste o volume aqui (de 0 a 1)
-        sound.Parent = character.HumanoidRootPart
+        sound.Volume = 1
+        sound.Parent = meuHRP
         sound:Play()
-        
-        -- Remove o som do jogo assim que ele terminar de tocar para não acumular lixo
+
         sound.Ended:Connect(function()
             sound:Destroy()
         end)
     end
+end
+
+-- CRIAÇÃO DO BOTÃO VISUAL DA TOOL
+local actionButton = Instance.new("TextButton")
+actionButton.Name = "TPToolButton"
+actionButton.Size = UDim2.new(0, 65, 0, 65)
+actionButton.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+actionButton.BackgroundTransparency = 0
+actionButton.BorderSizePixel = 0
+actionButton.Text = "TP\nTOOL"
+actionButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+actionButton.TextTransparency = 0
+actionButton.Font = Enum.Font.Arcade
+actionButton.TextScaled = true
+actionButton.TextWrapped = true
+
+local uiPadding = Instance.new("UIPadding")
+uiPadding.PaddingTop = UDim.new(0.08, 0)
+uiPadding.PaddingBottom = UDim.new(0.08, 0)
+uiPadding.PaddingLeft = UDim.new(0.08, 0)
+uiPadding.PaddingRight = UDim.new(0.08, 0)
+uiPadding.Parent = actionButton
+
+local uiStroke = Instance.new("UIStroke")
+uiStroke.Color = Color3.fromRGB(255, 255, 255)
+uiStroke.Thickness = 3
+uiStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+uiStroke.LineJoinMode = Enum.LineJoinMode.Miter
+uiStroke.Parent = actionButton
+
+local uiCorner = Instance.new("UICorner")
+uiCorner.CornerRadius = UDim.new(0, 2)
+uiCorner.Parent = actionButton
+
+local modoTPAtivo = false
+
+local function desativarModoTP()
+    modoTPAtivo = false
+    actionButton.Text = "TP\nTOOL"
+    actionButton.BackgroundTransparency = 0
+    actionButton.TextTransparency = 0
+end
+
+actionButton.MouseButton1Click:Connect(function()
+    -- Se o painel principal do adaptador estiver aberto, ignora a ativação
+    if _G.ScriptAdapter and _G.ScriptAdapter.MainPanel and _G.ScriptAdapter.MainPanel.Visible then
+        return
+    end
+
+    modoTPAtivo = not modoTPAtivo
+
+    if modoTPAtivo then
+        actionButton.BackgroundTransparency = 0.45
+        actionButton.TextTransparency = 0.2
+    else
+        desativarModoTP()
+    end
 end)
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed or not modoTPAtivo then return end
+
+    if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+        local pos = input.Position
+        local unitRay = camera:ScreenPointToRay(pos.X, pos.Y)
+
+        local raycastParams = RaycastParams.new()
+        raycastParams.FilterType = Enum.RaycastFilterType.Blacklist
+        raycastParams.FilterDescendantsInstances = {character}
+
+        local raycastResult = Workspace:Raycast(unitRay.Origin, unitRay.Direction * 50000, raycastParams)
+
+        if raycastResult then
+            actionButton.Text = "TELE\nPORT"
+            executarTeleport(raycastResult.Position)
+
+            task.delay(0.2, function()
+                desativarModoTP()
+            end)
+        end
+    end
+end)
+
+-- REGISTRO DA TOOL NO ADAPTADOR
+_G.ScriptAdapter = _G.ScriptAdapter or {}
+_G.ScriptAdapter.Queue = _G.ScriptAdapter.Queue or {}
+
+local toolData = {
+    Id = "TP_Tool",
+    ButtonUI = actionButton,
+    OnEquip = function()
+        modoTPAtivo = true
+    end,
+    OnUnequip = function()
+        desativarModoTP()
+    end
+}
+
+if _G.ScriptAdapter and _G.ScriptAdapter.RegisterTool then
+    _G.ScriptAdapter:RegisterTool(toolData)
+else
+    table.insert(_G.ScriptAdapter.Queue, toolData)
+end
